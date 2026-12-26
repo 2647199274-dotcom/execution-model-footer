@@ -46,8 +46,13 @@ def active_response(log, thread_id):
     return response_id
 
 
+RESPONSE_ID = re.compile(
+    r"(?:resp_[A-Za-z0-9_-]{10,160}|[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})"
+)
+
+
 def lookup(response_id):
-    if not isinstance(response_id, str) or not re.fullmatch(r"resp_[A-Za-z0-9_-]{10,160}", response_id):
+    if not isinstance(response_id, str) or not RESPONSE_ID.fullmatch(response_id):
         return None
 
     # Open an existing, user-restricted mapping read-only. Never create one on a miss.

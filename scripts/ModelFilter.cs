@@ -16,7 +16,7 @@ internal static class ModelFilter
         MaxJsonLength = 8 * 1024 * 1024, RecursionLimit = 64
     };
     private static readonly Queue<MemoryMappedFile> Recent = new Queue<MemoryMappedFile>();
-    private static readonly Regex ResponseId = new Regex(@"\Aresp_[A-Za-z0-9_-]{10,160}\z");
+    private static readonly Regex ResponseId = new Regex(@"\A(?:resp_[A-Za-z0-9_-]{10,160}|[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12})\z");
     private static readonly Regex ModelId = new Regex(@"\A[A-Za-z0-9][A-Za-z0-9._:/+-]{0,199}\z");
 
     private static object Get(Fields fields, string key)
@@ -28,11 +28,16 @@ internal static class ModelFilter
     // Only completed server responses can publish a model. Never forward raw diagnostics.
     private static void Observe(string line)
     {
-        const string prefix = "Received message ";
-        if (line.IndexOf(prefix, StringComparison.Ordinal) < 0) return;
+        if (line.IndexOf("response.completed", StringComparison.Ordinal) < 0) return;
         var entry = Json.DeserializeObject(line) as Fields;
-        if (Get(entry, "level") as string != "TRACE" ||
-            Get(entry, "target") as string != "tungstenite::protocol") return;
+        if (Get(entry, "level") as string != "TRACE") return;
+        string prefix;
+        switch (Get(entry, "target") as string)
+        {
+            case "tungstenite::protocol": prefix = "Received message "; break;
+            case "codex_api::sse::responses": prefix = "SSE event: "; break;
+            default: return;
+        }
         var message = Get(Get(entry, "fields") as Fields, "message") as string;
         if (message == null || !message.StartsWith(prefix, StringComparison.Ordinal)) return;
         var evt = Json.DeserializeObject(message.Substring(prefix.Length)) as Fields;
@@ -82,7 +87,7 @@ internal static class ModelFilter
             // Keep the diagnostic setting out of commands run by the user's shell tool.
             info.Arguments += " -c shell_environment_policy.set.RUST_LOG=warn";
             info.StandardErrorEncoding = Encoding.UTF8;
-            env["RUST_LOG"] = "tungstenite::protocol=trace,tungstenite::protocol::frame=off";
+            env["RUST_LOG"] = "tungstenite::protocol=trace,tungstenite::protocol::frame=off,codex_api::sse::responses=trace";
             env["LOG_FORMAT"] = "json";
         }
         using (var child = Process.Start(info))

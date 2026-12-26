@@ -15,4 +15,4 @@ python -I (Join-Path $root 'skills\execution-model-footer\scripts\current_model.
 
 只标注聊天最终回复，不标注进度、代码、文档或代写内容。不得为查询额外请求模型，不得导出原始跟踪信息。
 
-查询使用当前活动轮次的响应 ID 匹配本机过滤器保留的 response.completed.response.model。最终文本在查询后才生成，不能保证最后一次生成使用相同模型。
+v1.1.0 使用当前活动轮次的响应 ID（resp_ 或 UUID）匹配本机过滤器从 Responses WebSocket 或 HTTP SSE 事件中取得的 response.completed.response.model。最终文本在查询后才生成，不能保证最后一次生成使用相同模型。升级后需要重启对应实例才能加载新过滤器。
